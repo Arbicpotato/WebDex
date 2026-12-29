@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "WebDex",
+  "version": "0.3",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "clipboardWrite",
+    "debugger",
+    "storage",
+    "unlimitedStorage"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "bg.js"
+  },
+  "action": {
+    "default_title": "Pick an element",
+    "default_icon": "icon.png"
+  },
+  "options_page": "dex.html",
+  "icons": {
+    "128": "icon.png"
+  }
+}

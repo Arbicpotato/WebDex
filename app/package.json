@@ -1,0 +1,6 @@
+{
+  "name": "webdex", "version": "1.0.0", "description": "Element library", "author": "me", "main": "main.js",
+  "scripts": { "start": "electron .", "build": "electron-builder --win portable" },
+  "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" },
+  "build": { "appId": "local.webdex", "productName": "WebDex", "files": ["main.js", "preload.js", "dex.html", "dex.js", "px.woff2", "splash.webp", "*.webp", "icon.png"], "win": { "icon": "icon.png" } }
+}
