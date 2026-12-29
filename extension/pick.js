@@ -113,7 +113,9 @@
     const shared = group([...shots[0].rules].filter(r => same(...r)));
     const media = shots.map((s, i) =>
       `@media ${SIZES[i][1]}{\n${group([...s.rules].filter(r => !same(...r)))}\n${s.states}}`).join('\n');
-    const frames = [...new Set(shots.flatMap(s => s.frames))].join('\n');
+    // Only the animations this element uses, not every one on the site.
+    const moving = new Set([...(shared + media).matchAll(/animation(?:-name)?:([^;}!]+)/g)].flatMap(m => m[1].split(/[\s,]+/)));
+    const frames = [...new Set(shots.flatMap(s => s.frames))].filter(f => moving.has(f.match(/@(?:-\w+-)?keyframes\s+([^\s{]+)/)?.[1])).join('\n');
     const css = `body{margin:0}\n${shared}\n${media}\n${frames}`.replace(/\[data-g="(\d+)"\]/g, (m, i) => `.${names[i]}`);
     const faces = fontFaces(shots.flatMap(s => s.fonts), css, root.textContent);
     const html = await embed(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${faces}\n${css}</style>\n${clone.outerHTML}`);
@@ -170,11 +172,12 @@
     const inherited = /^(color|font|line-height|letter-spacing|text-|white-space|visibility|cursor|list-style|word-)/;
     const DUPLICATE = /(^|-)(block|inline)(-|$)|^(perspective|transform)-origin$/;
     const SIZE = /^((min-|max-)?(width|height)|top|right|bottom|left)$/;
-    const diff = (cs, def, parent, el) => [...cs].filter(p => !p.startsWith('--') && !DUPLICATE.test(p)).map(p => {
+    const diff = (cs, def, parent, el, top) => [...cs].filter(p => !p.startsWith('--') && !DUPLICATE.test(p)).map(p => {
       let v = cs.getPropertyValue(p);
       if (p !== 'color' && p.endsWith('color') && v === cs.color) return '';
       if (el && SIZE.test(p) && !/^(img|svg|video|canvas|iframe|input)$/.test(el.localName)) {
-        v = el.computedStyleMap().get(p)?.toString() || v;   // "auto" or "%" survives
+        const set = el.computedStyleMap().get(p)?.toString() || v;   // "auto" or "%" survives
+        if (!(top && set.includes('%'))) v = set;   // the picked element has no parent to be a % of
         if (v === 'auto') return '';
       }
       // A child that only inherits visibility must keep inheriting, or it stays hidden when its menu opens.
@@ -191,7 +194,9 @@
         return add('display:none;', `[data-g="${i}"]`);
       }
       const cs = getComputedStyle(el);
-      add(diff(cs, base(el.localName), i ? getComputedStyle(el.parentElement) : null, el), `[data-g="${i}"]`);
+      let body = diff(cs, base(el.localName), i ? getComputedStyle(el.parentElement) : null, el, !i);
+      if (!i && /absolute|fixed/.test(cs.position)) body += 'position:relative;inset:auto;';
+      add(body, `[data-g="${i}"]`);
       for (const pseudo of ['::before', '::after']) {
         const ps = getComputedStyle(el, pseudo);
         if (ps.content !== 'none' && ps.content !== 'normal') add(diff(ps, base('span')), `[data-g="${i}"]${pseudo}`);
