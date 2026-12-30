@@ -28,5 +28,5 @@ Keep the desktop app open to receive grabbed elements.
 
 ## What gets captured
 
-HTML, CSS, hover and focus effects, animations, and the fonts and images that can be downloaded.
+HTML, CSS, hover and focus effects, animations, a few pictures of the element in motion, and the fonts and images that can be downloaded.
 A site's JavaScript and server behaviour are not captured. Check the licence before reusing another site's design or assets.

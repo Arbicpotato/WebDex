@@ -22,6 +22,13 @@ chrome.runtime.onMessage.addListener((url, sender, reply) => {
       .catch(() => reply(null));
     return true;
   }
+  if (url.shot) {   // one picture of the picked element, as it looks right now
+    const tab = { tabId: sender.tab.id };
+    attach(tab)
+      .then(() => chrome.debugger.sendCommand(tab, 'Page.captureScreenshot', { format: 'jpeg', quality: 75, clip: url.shot }))
+      .then(r => reply('data:image/jpeg;base64,' + r.data), () => reply(null));
+    return true;
+  }
   if (typeof url === 'object') {   // { width }: emulate that screen width, 0 restores
     resize({ tabId: sender.tab.id }, url.width).then(() => reply(true), () => reply(false));
     return true;
@@ -33,9 +40,13 @@ chrome.runtime.onMessage.addListener((url, sender, reply) => {
   return true;   // reply comes later
 });
 
+function attach(tab) {
+  return chrome.debugger.attach(tab, '1.3').catch(e => { if (!/already attached/i.test(e.message)) throw e; });
+}
+
 async function resize(tab, width) {
   if (!width) return chrome.debugger.detach(tab);
-  await chrome.debugger.attach(tab, '1.3').catch(e => { if (!/already attached/i.test(e.message)) throw e; });
+  await attach(tab);
   await chrome.debugger.sendCommand(tab, 'Emulation.setDeviceMetricsOverride',
     { width, height: 900, deviceScaleFactor: 0, mobile: false });
 }

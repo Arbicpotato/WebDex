@@ -315,11 +315,22 @@ $('share').onclick = () => {
   });
   css = unpack(css);
   const page = `<!doctype html>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<link rel="stylesheet" href="style.css">\n${unpack(doc.body.innerHTML.trim())}\n`;
+  // Pictures of the original, and instructions that coding agents look for by themselves.
+  const shots = (open.frames || []).map((f, i) => [`captures/${String(i + 1).padStart(2, '0')}.jpg`,
+    Uint8Array.from(atob(f.split(',')[1]), c => c.charCodeAt(0))]);
+  const motion = shots.length > 1
+    ? `The element moves. captures/ holds ${shots.length} frames in order, roughly 0.3 s or more apart. Compare them to work out the motion, then write the code for it: the export has no JavaScript.`
+    : shots.length ? 'captures/ holds one picture of the original. No movement was seen while recording.'
+    : 'There are no captures of the original, so ask before inventing any behaviour.';
+  const agents = `# Rebuild this element\n\nBuild a demo page with the "${base}" element from this folder. index.html, style.css and assets/ are a still snapshot of its look.\n\n${motion}\n\nClick behaviour and sound were not recorded. Read actions.md, and ask about anything it does not cover. Open your result in a browser and compare it with the captures.\n`;
   download(base + '.zip', zip([
+    ['AGENTS.md', agents], ['CLAUDE.md', 'Follow AGENTS.md.\n'],
+    ['actions.md', '# Actions\n\nAdd what the element does when used.\n\n| Action | What happens |\n|---|---|\n| Hover | |\n| Click | |\n| Drag | |\n'],
+    ...shots,
     ['index.html', page], ['style.css', css], [base + '.component.js', component()],
     [base + '.webdex.json', JSON.stringify({ name, type: typeOf(open), html, w, h, site, url })], ...assets,
   ]));
-  $('msg').textContent = 'Zip saved: HTML, CSS and files inside.';
+  $('msg').textContent = 'Zip saved: code, captures and agent notes.';
 };
 $('copy').onclick = async () => { await navigator.clipboard.writeText(open.html); $('msg').textContent = 'Code copied.'; };
 $('html').onclick = () => download(slug(open.name) + '.html', open.html);

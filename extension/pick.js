@@ -27,11 +27,11 @@
     shield.onclick = shield.onmousemove = null;
     setTimeout(async () => {          // let hover transitions settle back
       try {
-        const { html, name, count, blocked } = await capture(target);
+        const { html, name, count, blocked, stills } = await capture(target);
         await navigator.clipboard.writeText(html).catch(() => {});
         const r = target.getBoundingClientRect();
         const saved = await chrome.runtime.sendMessage({ save: {
-          name, html, count, blocked, w: Math.round(r.width), h: Math.round(r.height),
+          name, html, count, blocked, frames: stills, w: Math.round(r.width), h: Math.round(r.height),
           site: location.hostname.replace(/^www\./, ''), url: location.origin + location.pathname, date: Date.now(),
         } });
         if (!saved) throw new Error('could not save it to the Dex.');
@@ -76,7 +76,9 @@
 
     const shots = [], fetched = new Map();
     const before = await extract(originals, fetched);   // the page as you see it now
+    let stills = [];
     try {
+      stills = await record(root);   // before resizing, which can restart animations
       for (const [width] of SIZES) {
         await resize(width);
         await new Promise(r => setTimeout(r, 800));   // let the page re-layout
@@ -119,7 +121,25 @@
     const css = `body{margin:0}\n${shared}\n${media}\n${frames}`.replace(/\[data-g="(\d+)"\]/g, (m, i) => `.${names[i]}`);
     const faces = fontFaces(shots.flatMap(s => s.fonts), css, root.textContent);
     const html = await embed(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${faces}\n${css}</style>\n${clone.outerHTML}`);
-    return { html, name: names[0], count: originals.length, blocked: Math.max(...shots.map(s => s.blocked)) };
+    return { html, stills, name: names[0], count: originals.length, blocked: Math.max(...shots.map(s => s.blocked)) };
+  }
+
+  // About 3 seconds of pictures, so motion drawn by the site's scripts can be seen.
+  async function record(el) {
+    const frames = [];
+    for (let i = 0; i < 10; i++) {
+      const r = el.getBoundingClientRect();
+      const x = Math.max(0, r.left), y = Math.max(0, r.top);
+      const width = Math.min(innerWidth, r.right) - x, height = Math.min(innerHeight, r.bottom) - y;
+      if (width < 1 || height < 1) break;
+      const shot = await chrome.runtime.sendMessage({ shot: { x: x + scrollX, y: y + scrollY, width, height,
+        scale: Math.min(1, 600 / width) / devicePixelRatio } });
+      if (shot) frames.push(shot);
+      await new Promise(done => setTimeout(done, 300));
+    }
+    // The first picture is mid-attach, while the debugging bar may still be moving the page.
+    if (frames.length > 1) frames.shift();
+    return new Set(frames).size > 1 ? frames : frames.slice(0, 1);   // nothing moved: one is enough
   }
 
   // The @font-face rules this element needs: a family it names, covering characters it shows.
